@@ -13,7 +13,7 @@ The system surfaces leads in a dashboard and sends hot lead emails every morning
 
 ### Dashboard
 - Repo: `itadbidwatch`
-- Live URL: `https://app.stott.marketing/`
+- Live URL: `https://itadbidwatch.com/`
 - Hosting: GitHub Pages
 - Branch: `main`
 - Main app file: `index.html`
@@ -36,7 +36,7 @@ The system surfaces leads in a dashboard and sends hot lead emails every morning
 ### Current production repos
 - `itadbidwatch`
   - Current live dashboard repo
-  - Deploys to `app.stott.marketing` via GitHub Pages
+  - Deploys to `itadbidwatch.com` via GitHub Pages
 
 - `bidbot-scanner`
   - Current live scanner repo

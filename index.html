@@ -8315,7 +8315,7 @@ function LoginScreen() {
     try {
       const { error: oauthErr } = await window._db.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: 'https://app.stott.marketing' }
+        options: { redirectTo: window.location.origin }
       });
       if (oauthErr) throw oauthErr;
     } catch(e) {

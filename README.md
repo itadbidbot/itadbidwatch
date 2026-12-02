@@ -12,7 +12,7 @@ The platform helps identify and manage opportunities related to:
 - electronics recycling and disposition services
 
 ## Live dashboard
-- URL: `https://app.stott.marketing/`
+- URL: `https://itadbidwatch.com/`
 - Hosting: GitHub Pages
 - Deploy source: `main` branch of this repository
 

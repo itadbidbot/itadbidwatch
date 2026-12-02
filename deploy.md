@@ -5,7 +5,7 @@ ITAD Bid Watch has two separate deploy paths:
 
 1. Dashboard deploy
 - Repo: `itadbidwatch`
-- Live URL: `https://app.stott.marketing/`
+- Live URL: `https://itadbidwatch.com/`
 - Hosting: GitHub Pages
 - Branch: `main`
 
