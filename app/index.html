@@ -725,6 +725,24 @@ function StatusDot({ status }) {
 // ─── VIEWS ────────────────────────────────────────────────────────────────────
 
 function DashboardView({ onNavigate, onRunScan, scanning }) {
+  // Platform-wide totals from a Supabase function that returns counts only
+  const [pStats, setPStats] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    if (window._db) {
+      window._db.rpc("get_platform_stats").then(({ data }) => { if (alive && data) setPStats(data); }).catch(() => {});
+    }
+    return () => { alive = false; };
+  }, []);
+  const fmt = n => (n == null ? "-" : Number(n).toLocaleString("en-US"));
+  const glance = [
+    { label:"Bids tracked", value:pStats && pStats.bids, sub: pStats ? `${fmt(pStats.bids_with_docs)} with documents` : "" },
+    { label:"Documents read", value:pStats && pStats.documents_read, sub:"Scanned for purchasing contacts" },
+    { label:"Contacts found", value:pStats && pStats.contacts, sub: pStats ? `${fmt(pStats.contacts_with_email)} with an email` : "" },
+    { label:"Emails drafted", value:pStats && pStats.emails_drafted, sub:"AI-written outreach drafts" },
+    { label:"Organizations", value:pStats && pStats.organizations, sub: pStats ? `${fmt(pStats.repeat_organizations)} with repeat bids` : "" },
+    { label:"States & territories", value:pStats && pStats.states, sub:"Coverage so far" },
+  ];
   // Always use live data once Supabase has loaded (even if 0 results)
   const today = scanning
     ? []  // Reset to 0 while scan is running
@@ -748,7 +766,7 @@ function DashboardView({ onNavigate, onRunScan, scanning }) {
     { label:"HOT Leads Today", value:today.length, sampleValue:3, icon:Flame, color:"#C60C30", sub:"New this scan", page:"hot_leads" },
     { label:"Total Sources", value:totalSources, sampleValue:12, icon:Globe, color:"#B0B7BC", sub:`${activeSources} active · ${captchaSources} CAPTCHA`, page:"sources" },
     { label:"Hot Leads This Week", value:weekLeads, sampleValue:7, icon:TrendingUp, color:"#10b981", sub:"Last 7 days", page:"hot_leads" },
-    { label:"Sources Added / Month", value:activeSources, sampleValue:12, icon:Plus, color:"#B0B7BC", sub:"Active sources", page:"sources" },
+    { label:"Active Sources", value:activeSources, sampleValue:12, icon:Plus, color:"#B0B7BC", sub:"Not CAPTCHA-blocked", page:"sources" },
   ];
 
   return (
@@ -782,6 +800,20 @@ function DashboardView({ onNavigate, onRunScan, scanning }) {
         }}>
           {scanning ? <><RefreshCw size={14} style={{animation:"spin 1s linear infinite"}} />Scanning…</> : <><Play size={14} />Scan Now</>}
         </button>
+      </div>
+
+      {/* Platform at a glance */}
+      <div style={{ marginBottom:"24px" }}>
+        <div style={{ fontSize:"12px", color:"#B0B7BC", fontWeight:700, letterSpacing:"0.08em", marginBottom:"10px" }}>PLATFORM AT A GLANCE</div>
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(170px, 1fr))", gap:"12px" }}>
+          {glance.map(({ label, value, sub }) => (
+            <div key={label} style={{ background:"#003366", border:"1px solid #003875", borderRadius:"12px", padding:"16px 18px" }}>
+              <div style={{ fontSize:"11px", color:"#B0B7BC", fontWeight:600, letterSpacing:"0.04em" }}>{label.toUpperCase()}</div>
+              <div style={{ fontSize:"28px", fontWeight:800, color:"#ffffff", lineHeight:1.2, marginTop:"6px", fontFamily:"'Courier New',monospace" }}>{fmt(value)}</div>
+              <div style={{ fontSize:"11px", color:"#8fa2b5", marginTop:"4px", minHeight:"14px" }}>{sub}</div>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Stat cards */}
