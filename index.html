@@ -34,6 +34,12 @@
   .card h3{color:#fff;font-size:18px;margin-bottom:8px}
   .card p{color:#c9d3dd;font-size:15px}
   .num{color:#4cc27a;font-weight:800;font-size:14px;letter-spacing:.08em;margin-bottom:6px}
+  .stats{max-width:1000px;margin:0 auto;padding:8px 24px 24px;display:none}
+  .stats.on{display:block}
+  .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px}
+  .stat{background:#002244;border:1px solid #003875;border-radius:12px;padding:20px}
+  .stat b{display:block;font-size:34px;color:#fff;font-family:"Courier New",monospace;line-height:1.1}
+  .stat span{color:#c9d3dd;font-size:14px}
   footer{max-width:1000px;margin:24px auto 0;padding:28px 24px 56px;border-top:1px solid #003875;color:#8fa2b5;font-size:14px}
   footer a{margin-right:18px}
   @media(max-width:600px){h1{font-size:30px}}
@@ -49,6 +55,15 @@
   <h1>Public bid intelligence for IT asset disposition companies</h1>
   <p class="lead">ITAD Bid Watch scans public government and school district procurement sources for bids and RFPs covering IT asset disposition, e-waste recycling, data destruction, and equipment buyback. It scores each opportunity for relevance and helps you organize leads and prepare outreach.</p>
   <a class="btn" href="/app/">Sign in to the platform</a>
+</div>
+
+<div class="stats" id="stats">
+  <div class="stat-grid">
+    <div class="stat"><b id="s-bids">-</b><span>bids tracked</span></div>
+    <div class="stat"><b id="s-docs">-</b><span>bid documents read</span></div>
+    <div class="stat"><b id="s-orgs">-</b><span>schools and agencies</span></div>
+    <div class="stat"><b id="s-states">-</b><span>states and territories</span></div>
+  </div>
 </div>
 
 <section>
@@ -74,5 +89,23 @@
   <a href="/privacy.html">Privacy Policy</a><a href="/terms.html">Terms of Service</a><a href="mailto:itadbidbot@gmail.com">Contact</a><br><br>
   &copy; 2026 Stott Marketing LLC. ITAD Bid Watch.
 </footer>
+<script>
+  // Live, rounded totals. If this fails the stat strip simply stays hidden.
+  (function () {
+    var fmt = function (n) { return Number(n).toLocaleString("en-US"); };
+    fetch("https://powcnxmsrxixufcqbxbw.supabase.co/rest/v1/rpc/get_public_stats", {
+      method: "POST",
+      headers: { "apikey": "sb_publishable_P_iPFer-s3i8zV8106O_zQ_McYNHXeJ", "Content-Type": "application/json" },
+      body: "{}"
+    }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (d) {
+      if (!d || !d.bids) return;
+      document.getElementById("s-bids").textContent = fmt(d.bids) + "+";
+      document.getElementById("s-docs").textContent = fmt(d.documents) + "+";
+      document.getElementById("s-orgs").textContent = fmt(d.organizations) + "+";
+      document.getElementById("s-states").textContent = fmt(d.states);
+      document.getElementById("stats").className = "stats on";
+    }).catch(function () {});
+  })();
+</script>
 </body>
 </html>
