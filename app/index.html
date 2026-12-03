@@ -4996,7 +4996,6 @@ function RFPBidsView() {
   const [rfpToast, setRfpToast] = useState(null);
   const rfpToastTimer = React.useRef(null);
   const [uploadSuccess, setUploadSuccess] = useState(null);
-  const ANTHROPIC_KEY = ["sk-ant-","api03-4Hf-a69pSKHEb","BAboHpW0UXU7v-J4hPWw","6LuwAXIHe0XfHI6rG53n","RvFAIM5_n4aPNAvRjzCbw","OgIsxqWLffqg-1O9RFQAA"].join("");
   const [colWidths, setColWidths] = useState({
     Title: 180, "Scan Date": 100, "Bid Type": 110, "Due Date": 100,
     Institution: 160, State: 50, "Bid URL": 70, "Doc URL": 100, "Bid Doc": 80,
@@ -5717,28 +5716,12 @@ function RFPBidsView() {
     if (!docUrl) return;
     setExtractModal({ open: true, loading: true, row, contact: null, error: null });
     try {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": ANTHROPIC_KEY,
-          "anthropic-version": "2023-06-01",
-          "anthropic-dangerous-direct-browser-access": "true",
-        },
-        body: JSON.stringify({
-          model: "claude-haiku-4-5-20251001",
-          max_tokens: 512,
-          messages: [{
-            role: "user",
-            content: [
-              { type: "document", source: { type: "url", url: docUrl } },
-              { type: "text", text: 'Extract contact information from this document. Return JSON only with these exact keys: {"name":"","title":"","email":"","phone":"","organization":"","address":""}' },
-            ],
-          }],
-        }),
-      });
-      if (!res.ok) { const t = await res.text(); throw new Error(t); }
-      const data = await res.json();
+      const { data, error: fnErr } = await window._db.functions.invoke("extract-contact", { body: { docUrl } });
+      if (fnErr) {
+        let msg = fnErr.message;
+        try { const j = await fnErr.context.json(); msg = j.error || msg; } catch (_) {}
+        throw new Error(msg);
+      }
       const text = (data.content?.[0]?.text || "").trim();
       const match = text.match(/\{[\s\S]*\}/);
       if (!match) throw new Error("No JSON returned: " + text.slice(0, 200));
