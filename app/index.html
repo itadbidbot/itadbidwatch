@@ -6,12 +6,52 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>ITAD Bid Watch™</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#001a33;font-family:system-ui,-apple-system,sans-serif;overflow:hidden}
+@media(max-width:600px){.brand-name{display:none}}
+.bw{background:#F3F5F8;font:14px/1.45 'Public Sans',system-ui,sans-serif}
+.bw-ink{color:#0B1F33}
+.bw-muted{color:#4A5A6D}
+.bw-h1{font-size:28px;line-height:1.2;font-weight:700}
+.bw-table{width:100%;background:#fff;border:1px solid #D8DFE8;border-radius:10px;border-collapse:separate;border-spacing:0;color:#0B1F33}
+.bw-table th{text-align:left;padding:12px;font-size:13px;font-weight:600;color:#4A5A6D;border-bottom:1px solid #D8DFE8;background:#fff;position:sticky;top:0;z-index:2}
+.bw-table th[data-sort]{cursor:pointer}
+.bw-table td{padding:14px 12px;border-bottom:1px solid #E6EBF1;vertical-align:top}
+.bw-table tbody tr:last-child td{border-bottom:0}
+.bw-table a,.bw-link{color:#0A4A8F}
+.bw-link{background:none;border:0;padding:0;font:inherit;text-decoration:underline;cursor:pointer}
+.bw-days{font-size:20px;font-weight:700;white-space:nowrap}
+.bw-urgent{color:#B00A2A}
+.bw-title{font-size:15px;font-weight:600}
+.bw-tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:4px;background:#E6EBF1;color:#33475C;margin-right:6px}
+.bw-warn{background:#FFF1CC;color:#6B4A00}
+.bw-btn,.bw-ctl{min-height:40px;border-radius:6px;font:600 14px 'Public Sans',system-ui,sans-serif;padding:0 14px;cursor:pointer}
+.bw-btn{border:1px solid #002244;background:#fff;color:#002244}
+.bw-solid{background:#002244;color:#fff}
+.bw-ctl{border:1px solid #B8C4D2;background:#fff;color:#0B1F33;font-weight:500;max-width:100%}
+.bw select option{background:#fff;color:#0B1F33}
+.bw input:focus{border-color:#0A4A8F !important}
+.bw-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:100;min-width:240px;background:#fff;border:1px solid #D8DFE8;border-radius:8px;box-shadow:0 8px 24px rgba(11,31,51,.18);overflow:hidden}
+.bw-item{display:block;width:100%;min-height:40px;padding:0 14px;border:0;background:none;text-align:left;color:#0B1F33;font:500 14px 'Public Sans',system-ui,sans-serif;cursor:pointer}
+.bw-item:hover{background:#F3F5F8}
+.bw-item:disabled{color:#8A97A6;cursor:default}
+.bw-note{padding:10px 14px;border-radius:8px;background:#FFF1CC;color:#6B4A00}
+@media(max-width:600px){
+.bw-table{min-width:0 !important;display:block}
+.bw-table thead{display:none}
+.bw-table tbody,.bw-table tr,.bw-table td{display:block;width:auto}
+.bw-table tr{border-bottom:1px solid #D8DFE8;padding:10px 0}
+.bw-table td{border:0;padding:6px 14px;text-align:left !important}
+.bw-table td[data-label]::before{content:attr(data-label) " ";color:#4A5A6D;font-size:13px;margin-right:6px}
+}
 @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 ::-webkit-scrollbar{width:6px;height:6px}
 ::-webkit-scrollbar-track{background:#002244}
@@ -165,10 +205,46 @@ const BIDS_SAMPLE_ROWS = [
 ];
 
 // ─── HOT LEADS SAMPLE ROWS (in-memory only, never written to Supabase) ────────
+function bwParseDate(s) {
+  if (!s) return null;
+  let m = String(s).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return new Date(+m[1], +m[2]-1, +m[3]);
+  m = String(s).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})(?!\d)/);
+  if (m) return new Date(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[1]-1, +m[2]);
+  const d = new Date(s);
+  return isNaN(d) ? null : d;
+}
+function bwDaysLeft(s) {
+  const d = bwParseDate(s);
+  if (!d) return null;
+  const now = new Date();
+  return Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+}
+// Soonest open deadline first, then undated, then closed (most recently closed first)
+function bwDueRank(s) {
+  const n = bwDaysLeft(s);
+  return n === null ? 100000 : n < 0 ? 200000 - n : n;
+}
+function bwInDays(n) {
+  const d = new Date(); d.setDate(d.getDate() + n);
+  return d.toLocaleDateString("en-CA");
+}
+function TimeLeft({ due }) {
+  const n = bwDaysLeft(due);
+  if (n === null) return <div className="bw-muted">{due || "No due date"}</div>;
+  const urgent = n >= 0 && n <= 7;
+  const label = n < 0 ? "Closed" : n === 0 ? "Today" : n === 1 ? "1 day" : `${n} days`;
+  return (
+    <div className={urgent ? "bw-urgent" : n < 0 ? "bw-muted" : ""}>
+      <div className="bw-days">{label}</div>
+      <div style={{ fontSize:"13px" }}>{bwParseDate(due).toLocaleDateString("en-US",{ weekday:"short", month:"short", day:"numeric" })}</div>
+    </div>
+  );
+}
 const HOT_LEADS_SAMPLE_ROWS = [
-  { id:"hot_s0", _sample:true, title:"iPad 10th Gen Bulk Purchase – K-12 Fleet Refresh", institution:"Fulton County Schools", state:"GA", due_date:"2026-05-02", score:88, tier:"HOT", source_url:"", pdf_url:"", direct_link:"", matched_positive:"apple, ipad, fleet", memo:"", source_name:"Sample", keywords:"apple, ipad, fleet" },
-  { id:"hot_s1", _sample:true, title:"Chromebook Replacement Program – 1,200 Units", institution:"Austin ISD", state:"TX", due_date:"2026-04-28", score:76, tier:"HOT", source_url:"", pdf_url:"", direct_link:"", matched_positive:"chromebook, student device, 1:1", memo:"", source_name:"Sample", keywords:"chromebook, student device, 1:1" },
-  { id:"hot_s2", _sample:true, title:"MacBook Pro Refresh – Staff Devices, 85 Units", institution:"Denver Public Schools", state:"CO", due_date:"2026-05-08", score:71, tier:"HOT", source_url:"", pdf_url:"", direct_link:"", matched_positive:"macbook, refresh, apple", memo:"", source_name:"Sample", keywords:"macbook, refresh, apple" },
+  { id:"hot_s0", _sample:true, title:"iPad 10th Gen Bulk Purchase – K-12 Fleet Refresh", institution:"Fulton County Schools", state:"GA", due_date:bwInDays(10), score:88, tier:"HOT", source_url:"", pdf_url:"", direct_link:"", matched_positive:"apple, ipad, fleet", memo:"", source_name:"Sample", keywords:"apple, ipad, fleet" },
+  { id:"hot_s1", _sample:true, title:"Chromebook Replacement Program – 1,200 Units", institution:"Austin ISD", state:"TX", due_date:bwInDays(3), score:76, tier:"HOT", source_url:"", pdf_url:"", direct_link:"", matched_positive:"chromebook, student device, 1:1", memo:"", source_name:"Sample", keywords:"chromebook, student device, 1:1" },
+  { id:"hot_s2", _sample:true, title:"MacBook Pro Refresh – Staff Devices, 85 Units", institution:"Denver Public Schools", state:"CO", due_date:bwInDays(23), score:71, tier:"HOT", source_url:"", pdf_url:"", direct_link:"", matched_positive:"macbook, refresh, apple", memo:"", source_name:"Sample", keywords:"macbook, refresh, apple" },
 ];
 
 const MOCK_SCAN_HISTORY = [
@@ -418,13 +494,8 @@ function TopBar({ stateFilter, setStateFilter, entityFilter, setEntityFilter, on
       <button className="hamburger-btn" onClick={onHamburger} aria-label="Open menu">☰</button>
       {/* Logo */}
       <div style={{ display:"flex", alignItems:"center", gap:"10px", marginRight:"8px" }}>
-        <div style={{ width:"32px", height:"32px", background:"linear-gradient(135deg,#C60C30,#9a0a26)", borderRadius:"8px", display:"flex", alignItems:"center", justifyContent:"center" }}>
-          <Zap size={18} color="#fff" />
-        </div>
-        <div>
-          <div style={{ fontFamily:"'Courier New',monospace", fontWeight:700, fontSize:"13px", color:"#ffffff", letterSpacing:"0.05em" }}>ITAD</div>
-          <div style={{ fontFamily:"'Courier New',monospace", fontSize:"9px", color:"#C60C30", letterSpacing:"0.15em" }}>WATCH™</div>
-        </div>
+        <img src="/brand/mark-white.svg" alt="" width="32" height="32" />
+        <div className="brand-name" style={{ fontWeight:700, fontSize:"16px", color:"#ffffff", letterSpacing:"-0.02em", whiteSpace:"nowrap" }}>ITAD Bid Watch™</div>
       </div>
 
       <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:"12px" }}>
@@ -667,23 +738,6 @@ function Sidebar({ active, setActive, onRunScan, scanning, isOpen, onClose, user
 
       <div style={{ flex:1 }} />
 
-      <div style={{ padding:"12px 12px 0" }}>
-        <div style={{ width:"100%", height:"1px", background:"#003366", marginBottom:"12px" }} />
-        <button
-          onClick={onRunScan}
-          disabled={scanning}
-          style={{
-            width:"100%", padding:"11px 16px", borderRadius:"10px",
-            background: scanning ? "#003366" : "linear-gradient(135deg,#C60C30,#9a0a26)",
-            border:"none", color: scanning ? "#B0B7BC" : "#ffffff",
-            fontSize:"13px", fontWeight:700, cursor: scanning ? "not-allowed" : "pointer",
-            display:"flex", alignItems:"center", justifyContent:"center", gap:"8px",
-            transition:"all 0.2s", letterSpacing:"0.03em",
-            boxShadow: scanning ? "none" : "0 4px 15px rgba(198,12,48,0.3)"
-          }}>
-          {scanning ? <><RefreshCw size={14} style={{ animation:"spin 1s linear infinite" }} /> Scanning...</> : <><Play size={14} /> Scan Now</>}
-        </button>
-      </div>
     </nav>
     </>
   );
@@ -762,181 +816,77 @@ function DashboardView({ onNavigate, onRunScan, scanning }) {
   const _dashLoaded = window._bidbotData && window._bidbotData.ready;
   const isSample = !scanning && _dashLoaded && (window._ALL_LEADS||[]).length === 0 && totalSources === 0 && _dashUserRole === 'user';
 
-  const stats = [
-    { label:"HOT Leads Today", value:today.length, sampleValue:3, icon:Flame, color:"#C60C30", sub:"New this scan", page:"hot_leads" },
-    { label:"Total Sources", value:totalSources, sampleValue:12, icon:Globe, color:"#B0B7BC", sub:`${activeSources} active · ${captchaSources} CAPTCHA`, page:"sources" },
-    { label:"Hot Leads This Week", value:weekLeads, sampleValue:7, icon:TrendingUp, color:"#10b981", sub:"Last 7 days", page:"hot_leads" },
-    { label:"Active Sources", value:activeSources, sampleValue:12, icon:Plus, color:"#B0B7BC", sub:"Not CAPTCHA-blocked", page:"sources" },
-  ];
+  const bids = (isSample ? HOT_LEADS_SAMPLE_ROWS : today).slice().sort((a,b) => bwDueRank(a.due_date) - bwDueRank(b.due_date));
+  const shown = bids.slice(0,10);
+  const dueSoon = bids.filter(l => { const n = bwDaysLeft(l.due_date); return n !== null && n >= 0 && n <= 7; }).length;
+  const openCount = bids.filter(l => { const n = bwDaysLeft(l.due_date); return n === null || n >= 0; }).length;
+  const headline = scanning ? "Scanning your sources"
+    : openCount === 0 ? "No open hot bids in the latest scan"
+    : `${openCount} hot ${openCount === 1 ? "bid" : "bids"}${dueSoon ? `, ${dueSoon} due this week` : ""}`;
+  const lastScan = window._LIVE_SCANS && window._LIVE_SCANS.length > 0 ? window._LIVE_SCANS[0].started_at || "" : "";
+  const lastScanText = lastScan
+    ? "Last scan " + new Date(lastScan.endsWith("Z") ? lastScan : lastScan + "Z").toLocaleString("en-US",{ timeZone:"America/New_York", month:"short", day:"numeric", hour:"numeric", minute:"2-digit" })
+    : new Date().toLocaleDateString("en-US",{ weekday:"long", month:"long", day:"numeric" });
 
   return (
-    <div style={{ padding:"28px", overflowY:"auto", flex:1 }}>
-      <WelcomeBanner pageKey="dashboard" title="Welcome to ITAD Bid Watch! 🎯" description="This is your command center. Track hot leads, monitor scan activity, and stay ahead of school district hardware refresh bids — all in one place." />
-      {isSample && (
-        <div style={{ marginBottom:"20px", padding:"10px 16px", borderRadius:"8px", background:"rgba(198,12,48,0.07)", border:"1px solid rgba(198,12,48,0.25)", color:"#C60C30", fontSize:"13px", fontWeight:500, display:"flex", alignItems:"center", gap:"8px" }}>
-          <span style={{ fontSize:"15px", lineHeight:1 }}>&#9432;</span>
-          This is sample data. Add sources and run your first scan to see real numbers here.
+    <div className="bw bw-ink" style={{ padding:"28px", overflowY:"auto", flex:1, minWidth:0 }}>
+      <header style={{ marginBottom:"20px" }}>
+        <h1 className="bw-h1">{headline}</h1>
+        <div className="bw-muted" style={{ marginTop:"6px" }}>
+          {lastScanText}.{" "}
+          {!isSample && <>
+            <button className="bw-link" onClick={()=>onNavigate("hot_leads")}>{weekLeads} hot in the last 7 days</button>.{" "}
+            {totalSources > 0 && <><button className="bw-link" onClick={()=>onNavigate("sources")}>{activeSources} of {totalSources} sources scannable</button>{captchaSources ? `, ${captchaSources} behind CAPTCHA` : ""}.</>}
+          </>}
+        </div>
+      </header>
+
+      {isSample && <div className="bw-note" style={{ marginBottom:"16px" }}>This is sample data. Add sources and run your first scan to see your own bids.</div>}
+
+      {shown.length > 0 && (
+        <div style={{ overflowX:"auto" }}>
+          <table className="bw-table" style={{ minWidth:"640px" }}>
+            <thead><tr>
+              <th style={{ width:"15%" }}>Time left</th><th style={{ width:"57%" }}>Bid</th><th style={{ width:"10%" }}>Score</th><th style={{ width:"18%" }}>Documents</th>
+            </tr></thead>
+            <tbody>
+              {shown.map(lead => {
+                const docLink = lead.pdf_url || lead.direct_link;
+                const matched = lead.matched_positive || lead.keywords || "";
+                return (
+                  <tr key={lead.id}>
+                    <td><TimeLeft due={lead.due_date} /></td>
+                    <td>
+                      <div className="bw-title">{lead.title}</div>
+                      <div className="bw-muted" style={{ marginTop:"4px" }}>{[lead.institution, lead.state].filter(Boolean).join(", ")}{matched ? `. Matched ${matched}` : ""}</div>
+                    </td>
+                    <td data-label="Score" style={{ fontSize:"18px", fontWeight:600 }}>{lead.score}</td>
+                    <td>
+                      <div style={{ display:"flex", flexDirection:"column", gap:"6px" }}>
+                        {lead.source_url && <a href={lead.source_url} target="_blank" rel="noreferrer">Bid page</a>}
+                        {docLink && <a href={docLink} target="_blank" rel="noreferrer">Bid document</a>}
+                        {!lead.source_url && !docLink && <span className="bw-muted">None yet</span>}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
+      {!isSample && today.length > 0 && (
+        <button className="bw-btn" style={{ marginTop:"12px" }} onClick={()=>onNavigate("hot_leads")}>See all hot bids</button>
+      )}
 
-      {/* Hero */}
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"24px" }}>
-        <div>
-          <h1 style={{ fontSize:"22px", fontWeight:700, color:"#ffffff", margin:0, letterSpacing:"-0.02em" }}>Dashboard</h1>
-          <p style={{ color:"#B0B7BC", fontSize:"13px", margin:"4px 0 0" }}>
-            {window._LIVE_SCANS && window._LIVE_SCANS.length > 0
-              ? `Last scan: ${new Date((window._LIVE_SCANS[0].started_at||"").endsWith("Z") ? window._LIVE_SCANS[0].started_at : (window._LIVE_SCANS[0].started_at||"")+"Z").toLocaleDateString("en-CA",{timeZone:"America/New_York"})} · ${new Date((window._LIVE_SCANS[0].started_at||"").endsWith("Z") ? window._LIVE_SCANS[0].started_at : (window._LIVE_SCANS[0].started_at||"")+"Z").toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit",hour12:true,timeZone:"America/New_York"})}`
-              : new Date().toLocaleDateString("en-US",{weekday:"long",year:"numeric",month:"long",day:"numeric"})
-            }
-          </p>
-        </div>
-        <button onClick={onRunScan} disabled={scanning} style={{
-          padding:"10px 20px", borderRadius:"10px",
-          background: scanning ? "#003366" : "linear-gradient(135deg,#C60C30,#9a0a26)",
-          border:"none", color: scanning ? "#B0B7BC" : "#ffffff",
-          fontSize:"13px", fontWeight:700, cursor: scanning ? "not-allowed" : "pointer",
-          display:"flex", alignItems:"center", gap:"8px",
-          boxShadow: scanning ? "none" : "0 4px 20px rgba(198,12,48,0.35)"
-        }}>
-          {scanning ? <><RefreshCw size={14} style={{animation:"spin 1s linear infinite"}} />Scanning…</> : <><Play size={14} />Scan Now</>}
-        </button>
-      </div>
-
-      {/* Platform at a glance */}
-      <div style={{ marginBottom:"24px" }}>
-        <div style={{ fontSize:"12px", color:"#B0B7BC", fontWeight:700, letterSpacing:"0.08em", marginBottom:"10px" }}>PLATFORM AT A GLANCE</div>
-        <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(170px, 1fr))", gap:"12px" }}>
-          {glance.map(({ label, value, sub }) => (
-            <div key={label} style={{ background:"#003366", border:"1px solid #003875", borderRadius:"12px", padding:"16px 18px" }}>
-              <div style={{ fontSize:"11px", color:"#B0B7BC", fontWeight:600, letterSpacing:"0.04em" }}>{label.toUpperCase()}</div>
-              <div style={{ fontSize:"28px", fontWeight:800, color:"#ffffff", lineHeight:1.2, marginTop:"6px", fontFamily:"'Courier New',monospace" }}>{fmt(value)}</div>
-              <div style={{ fontSize:"11px", color:"#8fa2b5", marginTop:"4px", minHeight:"14px" }}>{sub}</div>
-            </div>
+      <section style={{ borderTop:"1px solid #D8DFE8", marginTop:"28px", paddingTop:"20px" }}>
+        <h2 style={{ fontSize:"16px", fontWeight:600, marginBottom:"12px" }}>Platform totals so far</h2>
+        <div style={{ display:"flex", flexWrap:"wrap", gap:"20px 44px" }}>
+          {glance.map(({ label, value }) => (
+            <div key={label}><div style={{ fontSize:"22px", fontWeight:700 }}>{fmt(value)}</div><div className="bw-muted">{label.toLowerCase()}</div></div>
           ))}
         </div>
-      </div>
-
-      {/* Stat cards */}
-      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px", marginBottom:"24px" }}>
-        {stats.map(({ label, value, sampleValue, icon:Icon, color, sub, page }) => (
-          <div key={label} onClick={()=>page && onNavigate(page)}
-          onTouchEnd={(e)=>{e.preventDefault(); page && onNavigate(page);}}
-          style={{
-            background:"#003366", border:"1px solid #003875", borderRadius:"12px",
-            padding:"20px", display:"flex", flexDirection:"column", gap:"8px",
-            cursor: page ? "pointer" : "default",
-            transition:"border-color 0.2s, transform 0.1s",
-            WebkitTapHighlightColor:"transparent",
-            opacity: isSample ? 0.75 : 1,
-          }}
-          onMouseEnter={e=>{if(page){e.currentTarget.style.borderColor=color;e.currentTarget.style.transform="translateY(-2px)";}}}
-          onMouseLeave={e=>{e.currentTarget.style.borderColor="#003875";e.currentTarget.style.transform="translateY(0)";}}>
-            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-              <span style={{ fontSize:"12px", color:"#B0B7BC", fontWeight:600, letterSpacing:"0.04em" }}>{label.toUpperCase()}</span>
-              <div style={{ padding:"6px", borderRadius:"8px", background:`${color}18` }}>
-                <Icon size={14} color={color} />
-              </div>
-            </div>
-            <div style={{ display:"flex", alignItems:"baseline", gap:"8px" }}>
-              <div style={{ fontSize:"32px", fontWeight:800, color:"#ffffff", lineHeight:1, fontFamily:"'Courier New',monospace" }}>{isSample ? sampleValue : value}</div>
-              {isSample && <span style={{ fontSize:"10px", fontWeight:700, color:"rgba(198,12,48,0.7)", letterSpacing:"0.06em" }}>SAMPLE</span>}
-            </div>
-            <div style={{ fontSize:"11px", color:"#B0B7BC" }}>{sub}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Hot leads table */}
-      <div style={{ background:"#003366", border:"1px solid #003875", borderRadius:"12px", overflow:"hidden", marginBottom:"24px" }}>
-        <div style={{ padding:"16px 20px", borderBottom:"1px solid #003875", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-          <div style={{ display:"flex", alignItems:"center", gap:"8px" }}>
-            <Flame size={15} color="#C60C30" />
-            <span style={{ fontWeight:700, color:"#ffffff", fontSize:"14px" }}>Today's Hot Leads</span>
-            <span style={{ background:"#C60C30", color:"#fff", fontSize:"10px", fontWeight:700, padding:"1px 7px", borderRadius:"99px" }}>{isSample ? HOT_LEADS_SAMPLE_ROWS.length : today.length}</span>
-          </div>
-          <button onClick={()=>onNavigate("hot_leads")} style={{
-            background:"transparent", border:"1px solid #003875", color:"#B0B7BC",
-            fontSize:"12px", padding:"5px 12px", borderRadius:"6px", cursor:"pointer"
-          }}>View All →</button>
-        </div>
-        <table style={{ width:"100%", borderCollapse:"collapse" }}>
-          <thead>
-            <tr style={{ background:"#002244" }}>
-              {["Title","Institution","State","Due Date","Score","Bid Page","Bid Link"].map(h=>(
-                <th key={h} style={{ padding:"10px 16px", textAlign:"left", fontSize:"11px", color:"#4a6080", fontWeight:600, letterSpacing:"0.06em" }}>{h.toUpperCase()}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {(isSample ? HOT_LEADS_SAMPLE_ROWS : today.slice(0,7)).map((lead,i)=>(
-              <tr key={lead.id} style={{ borderTop:"1px solid #003366", background: i%2===0?"transparent":"rgba(255,255,255,0.01)", opacity: lead._sample ? 0.55 : 1 }}>
-                <td style={{ padding:"12px 16px", fontSize:"13px", color:"#B0B7BC", maxWidth:"280px" }}>
-                  <div style={{ fontWeight:500, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{lead._sample ? <><span style={{ display:"inline-block", fontSize:"9px", fontWeight:700, color:"#C60C30", border:"1px solid rgba(198,12,48,0.35)", borderRadius:"3px", padding:"1px 5px", marginRight:"6px", verticalAlign:"middle", background:"rgba(198,12,48,0.08)", letterSpacing:"0.05em" }}>SAMPLE</span>{lead.title}</> : lead.title}</div>
-                  <div style={{ fontSize:"11px", color:"#94a3b8", marginTop:"2px", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{lead.matched_positive || lead.keywords || ""}</div>
-                </td>
-                <td style={{ padding:"12px 16px", fontSize:"12px", color:"#B0B7BC", whiteSpace:"nowrap" }}>{lead.institution}</td>
-                <td style={{ padding:"12px 16px" }}><span style={{ background:"#003875", color:"#B0B7BC", fontSize:"11px", fontWeight:700, padding:"2px 7px", borderRadius:"4px", fontFamily:"monospace" }}>{lead.state}</span></td>
-                <td style={{ padding:"12px 16px", fontSize:"12px", color:"#B0B7BC", fontFamily:"'Courier New',monospace", whiteSpace:"nowrap" }}>{lead.due_date}</td>
-                <td style={{ padding:"12px 16px" }}><ScoreBadge score={lead.score} /></td>
-                <td style={{ padding:"12px 16px" }}>
-                  {lead.source_url
-                    ? <a href={lead.source_url} target="_blank" rel="noreferrer" style={{ color:"#B0B7BC", display:"flex", alignItems:"center", gap:"4px", fontSize:"12px", textDecoration:"none" }}><ExternalLink size={12} /> View</a>
-                    : <span style={{ color:"#003875", fontSize:"12px" }}>—</span>
-                  }
-                </td>
-                <td style={{ padding:"12px 16px" }}>
-                  {(lead.pdf_url || lead.direct_link)
-                    ? <a href={lead.pdf_url || lead.direct_link} target="_blank" rel="noreferrer" style={{ color:"#B0B7BC", display:"flex", alignItems:"center", gap:"4px", fontSize:"12px", textDecoration:"none" }}><ExternalLink size={12} /> Open</a>
-                    : <span style={{ color:"#003875", fontSize:"12px" }}>—</span>
-                  }
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Scan history summary */}
-      <div style={{ background:"#003366", border:"1px solid #003875", borderRadius:"12px", overflow:"hidden" }}>
-        <div style={{ padding:"16px 20px", borderBottom:"1px solid #003875", display:"flex", alignItems:"center", gap:"8px" }}>
-          <Clock size={14} color="#B0B7BC" />
-          <span style={{ fontWeight:700, color:"#ffffff", fontSize:"14px" }}>Recent Scan History</span>
-        </div>
-        <table style={{ width:"100%", borderCollapse:"collapse" }}>
-          <thead>
-            <tr style={{ background:"#002244" }}>
-              {["Date","Time","Status","Duration","Hot Leads","Errors"].map(h=>(
-                <th key={h} style={{ padding:"10px 16px", textAlign:"left", fontSize:"11px", color:"#4a6080", fontWeight:600, letterSpacing:"0.06em" }}>{h.toUpperCase()}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {MOCK_SCAN_HISTORY.slice(0,3).map((s,i)=>(
-              <tr key={s.id} style={{ borderTop:"1px solid #003366", background:i%2===0?"transparent":"rgba(255,255,255,0.01)" }}>
-                <td style={{ padding:"11px 16px", fontSize:"12px", color:"#B0B7BC", fontFamily:"monospace" }}>{s.date || (s.started_at ? new Date(s.started_at.endsWith("Z") ? s.started_at : s.started_at + "Z").toLocaleDateString("en-CA",{timeZone:"America/New_York"}) : "—")}</td>
-                <td style={{ padding:"11px 16px", fontSize:"12px", color:"#B0B7BC", fontFamily:"monospace" }}>{s.time || (s.started_at ? new Date(s.started_at.endsWith("Z") ? s.started_at : s.started_at + "Z").toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit",hour12:true,timeZone:"America/New_York"}) : "—")}</td>
-                <td style={{ padding:"11px 16px" }}>
-                    {s.captcha_protected
-                      ? <span style={{ fontSize:"11px", padding:"3px 8px", borderRadius:"99px", background:"rgba(176,183,188,0.15)", color:"#B0B7BC", border:"1px solid rgba(176,183,188,0.3)", fontWeight:600 }}>🔒 CAPTCHA</span>
-                      : <StatusDot status={s.status || "active"} />
-                    }
-                  </td>
-                <td style={{ padding:"11px 16px", fontSize:"12px", color:"#B0B7BC", fontFamily:"monospace" }}>
-                  {s.duration || 
-                   (s.finished_at && s.started_at ? Math.floor((new Date(s.finished_at)-new Date(s.started_at))/60000)+"m" : 
-                   (s.duration_seconds ? Math.floor(s.duration_seconds/60)+"m "+s.duration_seconds%60+"s" : "—"))}
-                </td>
-                <td style={{ padding:"11px 16px", fontSize:"13px", color: (s.hot_leads||s.hot_count||0)>0?"#10b981":"#B0B7BC", fontWeight:600 }}>
-                  {s.hot_leads ?? s.hot_count ?? s.leads_found ?? "—"}
-                </td>
-                <td style={{ padding:"11px 16px", fontSize:"12px", color: (s.errors||s.error_count||0)>0?"#C60C30":"#B0B7BC" }}>
-                  {s.errors ?? s.error_count ?? 0}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      </section>
     </div>
   );
 }
@@ -5010,10 +4960,10 @@ function SettingsView() {
 
 // ─── RFP SAMPLE ROWS (in-memory only, never written to Supabase) ─────────────
 const RFP_SAMPLE_ROWS = [
-  { _id:"rfp_s0", _sample:true, _assignee:"", _status:"pending", _hubspot:false, _added_to_sources:false, _removed:false, "Title":"iPad 10th Gen Bulk Purchase – K-12 Fleet Refresh", "Scan Date":"2026-04-15", "Bid Type":"RFP", "Due Date":"2026-05-02", "Institution":"Fulton County Schools", "State":"GA", "Bid URL":"", "Doc URL":"", "Bid Documents":"", _doc_available:null },
-  { _id:"rfp_s1", _sample:true, _assignee:"", _status:"pending", _hubspot:false, _added_to_sources:false, _removed:false, "Title":"Chromebook Replacement Program – 1,200 Units", "Scan Date":"2026-04-15", "Bid Type":"IFB", "Due Date":"2026-04-28", "Institution":"Austin ISD", "State":"TX", "Bid URL":"", "Doc URL":"", "Bid Documents":"", _doc_available:null },
-  { _id:"rfp_s2", _sample:true, _assignee:"", _status:"pending", _hubspot:false, _added_to_sources:false, _removed:false, "Title":"ITAD Services & Secure Data Destruction – Surplus Fleet", "Scan Date":"2026-04-14", "Bid Type":"RFQ", "Due Date":"2026-05-10", "Institution":"Jefferson County Public Schools", "State":"CO", "Bid URL":"", "Doc URL":"", "Bid Documents":"", _doc_available:null },
-  { _id:"rfp_s3", _sample:true, _assignee:"", _status:"pending", _hubspot:false, _added_to_sources:false, _removed:false, "Title":"MacBook Pro Refresh – Staff Devices, 85 Units", "Scan Date":"2026-04-13", "Bid Type":"RFP", "Due Date":"2026-05-20", "Institution":"Denver Public Schools", "State":"CO", "Bid URL":"", "Doc URL":"", "Bid Documents":"", _doc_available:null },
+  { _id:"rfp_s0", _sample:true, _assignee:"", _status:"pending", _hubspot:false, _added_to_sources:false, _removed:false, "Title":"iPad 10th Gen Bulk Purchase – K-12 Fleet Refresh", "Scan Date":bwInDays(0), "Bid Type":"RFP", "Due Date":bwInDays(10), "Institution":"Fulton County Schools", "State":"GA", "Bid URL":"", "Doc URL":"", "Bid Documents":"", _doc_available:null },
+  { _id:"rfp_s1", _sample:true, _assignee:"", _status:"pending", _hubspot:false, _added_to_sources:false, _removed:false, "Title":"Chromebook Replacement Program – 1,200 Units", "Scan Date":bwInDays(0), "Bid Type":"IFB", "Due Date":bwInDays(3), "Institution":"Austin ISD", "State":"TX", "Bid URL":"", "Doc URL":"", "Bid Documents":"", _doc_available:null },
+  { _id:"rfp_s2", _sample:true, _assignee:"", _status:"pending", _hubspot:false, _added_to_sources:false, _removed:false, "Title":"ITAD Services & Secure Data Destruction – Surplus Fleet", "Scan Date":bwInDays(0), "Bid Type":"RFQ", "Due Date":bwInDays(16), "Institution":"Jefferson County Public Schools", "State":"CO", "Bid URL":"", "Doc URL":"", "Bid Documents":"", _doc_available:null },
+  { _id:"rfp_s3", _sample:true, _assignee:"", _status:"pending", _hubspot:false, _added_to_sources:false, _removed:false, "Title":"MacBook Pro Refresh – Staff Devices, 85 Units", "Scan Date":bwInDays(0), "Bid Type":"RFP", "Due Date":bwInDays(23), "Institution":"Denver Public Schools", "State":"CO", "Bid URL":"", "Doc URL":"", "Bid Documents":"", _doc_available:null },
 ];
 
 // ─── RFP BIDS VIEW ────────────────────────────────────────────────────────────
@@ -5040,8 +4990,10 @@ function RFPBidsView() {
   const [directionFilter, setDirectionFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [portalTypeFilter, setPortalTypeFilter] = useState("");
-  const [sortCol, setSortCol] = useState("Scan Date");
-  const [sortDir, setSortDir] = useState("desc");
+  const [sortCol, setSortCol] = useState("Due Date");
+  const [sortDir, setSortDir] = useState("asc");
+  const [moreFilters, setMoreFilters] = useState(false);
+  const [rowMenu, setRowMenu] = useState(null);
   const [dbLoaded, setDbLoaded] = useState(false);
   const [dupModal, setDupModal] = useState({ open: false, filename: "", fileObj: null });
   const fileInputRef = useRef(null);
@@ -6445,6 +6397,14 @@ function RFPBidsView() {
     })
     .slice()
     .sort((a, b) => {
+      if (sortCol === "Due Date") {
+        const diff = bwDueRank(a["Due Date"]) - bwDueRank(b["Due Date"]);
+        return sortDir === "asc" ? diff : -diff;
+      }
+      if (sortCol === "Scan Date") {
+        const diff = (bwParseDate(a["Scan Date"]) || 0) - (bwParseDate(b["Scan Date"]) || 0);
+        return sortDir === "asc" ? diff : -diff;
+      }
       const key = COL_KEY[sortCol] || sortCol;
       const va = (a[key] || "").toString().toLowerCase();
       const vb = (b[key] || "").toString().toLowerCase();
@@ -6480,245 +6440,160 @@ function RFPBidsView() {
   const _rfpUserRole = (window._currentUser && window._currentUser.role) || 'user';
   const isSample = rows.length === 0 && dbLoaded && _rfpUserRole === 'user';
 
-  // ── Styles ──────────────────────────────────────────────────────────────────
-  const colStyle = { padding:"8px 10px", borderBottom:"1px solid #003366", color:"#B0B7BC", fontSize:"12px", verticalAlign:"middle", overflow:"visible", whiteSpace:"normal", wordBreak:"break-word" };
-  const thBase = { padding:"8px 10px", borderBottom:"1px solid #003366", background:"#002244", color:"#B0B7BC", fontWeight:700, fontSize:"11px", textTransform:"uppercase", letterSpacing:"0.06em", position:"sticky", top:0, zIndex:2, overflow:"hidden" };
-
-  const cols = ["Title","Scan Date","Bid Type","Due Date","Institution","State","Bid URL","Doc URL","Bid Doc","Assignee","Status","Hubspot","Add to Sources"];
-
-  const resizeHandle = (col) => (
-    <span onMouseDown={e => { e.stopPropagation(); makeResizer(col)(e); }} style={{ cursor:"col-resize", marginLeft:"4px", color:"#003875", userSelect:"none", fontSize:"12px", flexShrink:0 }} title="Drag to resize">⇔</span>
+  const shownRows = isSample ? RFP_SAMPLE_ROWS.slice().sort((a,b) => bwDueRank(a["Due Date"]) - bwDueRank(b["Due Date"])) : displayed;
+  const dueSoon = shownRows.filter(r => { const n = bwDaysLeft(r["Due Date"]); return !r._removed && n !== null && n >= 0 && n <= 7; }).length;
+  const hiddenFilterCount = [sectorFilter, scanDateFilter, directionFilter, categoryFilter, portalTypeFilter, showRemoved].filter(Boolean).length;
+  const sortBy = col => { if (sortCol === col) setSortDir(d => d === "asc" ? "desc" : "asc"); else { setSortCol(col); setSortDir("asc"); } };
+  const sortMark = col => sortCol === col ? (sortDir === "asc" ? " ▲" : " ▼") : "";
+  const menuDo = fn => () => { setContactsMenuOpen(false); fn(); };
+  const copyBoxCommand = () => {
+    const cmd = `python3 box_contact_extractor.py --headless --since ${new Date().toISOString().slice(0,10)}`;
+    navigator.clipboard.writeText(cmd).then(() => alert(`Copied!\n\n${cmd}\n\nPaste into Cloud Shell.`));
+  };
+  const siteName = url => {
+    const m = String(url).match(/(bidnetdirect|bonfirehub|govdeals|bidprime|demandstar|ionwave|sam\.gov|planetbids|publicpurchase|bidsync|periscope|sciquest|onvia|drive\.google|box\.com|dropbox)/i);
+    const names = { bidnetdirect:"BidNet", bonfirehub:"Bonfire", govdeals:"GovDeals", bidprime:"BidPrime", demandstar:"DemandStar", ionwave:"IonWave", "sam.gov":"SAM.gov", planetbids:"PlanetBids", publicpurchase:"PublicPurchase", bidsync:"BidSync", periscope:"Periscope", sciquest:"SciQuest", onvia:"Onvia", "drive.google":"Google Drive", "box.com":"Box", dropbox:"Dropbox" };
+    if (m) return names[m[1].toLowerCase()];
+    const portal = getDocUrlBadge(url);
+    if (portal) return portal.label;
+    const ext = String(url).match(/\.(pdf|docx?|xlsx?)(\?|$)/i);
+    return ext ? ext[1].toUpperCase() : "";
+  };
+  const docLink = (url, label) => url && (
+    <a href={url} target="_blank" rel="noreferrer">{label}{siteName(url) ? ` (${siteName(url)})` : ""}</a>
   );
+  const picker = (label, value, set, allLabel, options) => (
+    <select className="bw-ctl" aria-label={label} value={value} onChange={e => set(e.target.value)}>
+      <option value="">{allLabel}</option>
+      {options.map(o => Array.isArray(o) ? <option key={o[0]} value={o[0]}>{o[1]}</option> : <option key={o} value={o}>{o}</option>)}
+    </select>
+  );
+  const statusOptions = [["pending","Pending"],["working","Working"],["completed","Completed"],["dead","Dead"]];
 
   return (
-    <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden", padding:"24px" }}>
-      <WelcomeBanner pageKey="rfp_bids" title="RFP School Watch" description="Upload your RFP School Watch CSV exports here. New bids are automatically checked for document availability and added to your pipeline." />
-      {/* Header */}
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"12px", flexShrink:0 }}>
+    <div className="bw" style={{ flex:1, minWidth:0, display:"flex", flexDirection:"column", overflow:"auto", padding:"24px", gap:"14px" }}>
+      <header className="bw-ink" style={{ display:"flex", flexWrap:"wrap", alignItems:"flex-start", justifyContent:"space-between", gap:"12px" }}>
         <div>
-          <h2 style={{ color:"#ffffff", fontSize:"20px", fontWeight:700, margin:0 }}>RFP School Watch</h2>
-          {fileDate && <div style={{ color:"#C60C30", fontSize:"13px", marginTop:"4px" }}>File date: {fileDate}</div>}
+          <h1 className="bw-h1">RFP School Watch</h1>
+          <div className="bw-muted" style={{ marginTop:"4px" }}>
+            {rows.length > 0 ? `${displayed.length} of ${rows.length} bids` : isSample ? "Sample bids" : "No bids loaded"}
+            {dueSoon > 0 && <>, <span className="bw-urgent">{dueSoon} due this week</span></>}
+            {fileDate ? `. File date ${fileDate}` : ""}
+          </div>
         </div>
-        <div style={{ display:"flex", alignItems:"center", gap:"8px" }}>
+        <div style={{ display:"flex", flexWrap:"wrap", alignItems:"center", gap:"8px" }}>
           <input ref={fileInputRef} type="file" accept=".csv" multiple onChange={handleFile} style={{ display:"none" }} />
           <input ref={apolloImportRef} type="file" accept=".csv" onChange={handleApolloImport} style={{ display:"none" }} />
-
-          {/* Contacts dropdown */}
+          {apolloImportStatus && apolloImportStatus.done && <span className="bw-muted">{apolloImportStatus.saved} contacts saved</span>}
           <div style={{ position:"relative" }}>
-            <button onClick={() => setContactsMenuOpen(o => !o)}
-              style={{ padding:"8px 14px", borderRadius:"8px", background:"#002244", border:"1px solid #003875", color:"#B0B7BC", fontSize:"12px", fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", gap:"6px" }}>
-              👥 Contacts {contactsMenuOpen ? "▲" : "▼"}
-            </button>
+            <button className="bw-btn" aria-expanded={contactsMenuOpen} onClick={() => setContactsMenuOpen(o => !o)}>Contact tools {contactsMenuOpen ? "▲" : "▼"}</button>
             {contactsMenuOpen && (
-              <div style={{ position:"absolute", right:0, top:"calc(100% + 4px)", background:"#001a33", border:"1px solid #003875", borderRadius:"8px", zIndex:100, minWidth:"180px", overflow:"hidden", boxShadow:"0 8px 24px rgba(0,0,0,0.4)" }}>
-                <button onClick={() => { exportContactsCSV(); setContactsMenuOpen(false); }}
-                  style={{ width:"100%", padding:"10px 14px", background:"none", border:"none", borderBottom:"1px solid #003875", color:"#B0B7BC", fontSize:"12px", fontWeight:600, cursor:"pointer", textAlign:"left", display:"flex", alignItems:"center", gap:"8px" }}>
-                  ⬇ Export Contacts
-                </button>
-                <button onClick={() => { apolloImportRef.current && apolloImportRef.current.click(); setContactsMenuOpen(false); }}
-                  style={{ width:"100%", padding:"10px 14px", background:"none", border:"none", borderBottom:"1px solid #003875", color:"#B0B7BC", fontSize:"12px", fontWeight:600, cursor:"pointer", textAlign:"left", display:"flex", alignItems:"center", gap:"8px" }}>
-                  ⬆ Import Apollo CSV
-                </button>
-                <button onClick={() => { setBulkExtractProgress({ total:0, current:0, done:false, results:[], error:null }); runBulkContactExtraction(); setContactsMenuOpen(false); }}
-                  style={{ width:"100%", padding:"10px 14px", background:"none", border:"none", color:"#B0B7BC", fontSize:"12px", fontWeight:600, cursor:"pointer", textAlign:"left", display:"flex", alignItems:"center", gap:"8px" }}>
-                  🔍 Extract from Memo
-                </button>
+              <div className="bw-menu">
+                <button className="bw-item" onClick={menuDo(exportContactsCSV)}>Export contacts</button>
+                <button className="bw-item" onClick={menuDo(() => apolloImportRef.current && apolloImportRef.current.click())}>Import Apollo CSV</button>
+                <button className="bw-item" onClick={menuDo(() => { setBulkExtractProgress({ total:0, current:0, done:false, results:[], error:null }); runBulkContactExtraction(); })}>Extract from memo</button>
+                <button className="bw-item" onClick={menuDo(copyBoxCommand)}>Copy Box command</button>
+                <button className="bw-item" onClick={menuDo(countRebuildEligible)}>Re-scan bids with no contacts</button>
               </div>
             )}
           </div>
-
-          {/* Apollo status */}
-          {apolloImportStatus && apolloImportStatus.done && (
-            <span style={{ fontSize:"11px", color:"#10b981", fontWeight:600 }}>✓ {apolloImportStatus.saved} saved</span>
-          )}
-
-          {/* Copy Box Command */}
-          <button onClick={() => {
-            const today = new Date().toISOString().slice(0,10);
-            const cmd = `python3 box_contact_extractor.py --headless --since ${today}`;
-            navigator.clipboard.writeText(cmd).then(() => alert(`Copied!\n\n${cmd}\n\nPaste into Cloud Shell.`));
-          }} style={{ padding:"8px 14px", borderRadius:"8px", background:"linear-gradient(135deg,#0f766e,#0d9488)", border:"none", color:"#ffffff", fontSize:"12px", fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", gap:"6px" }}
-            title="Copy today's Box extractor command to clipboard">
-            ☁ Box Contacts
-          </button>
-
-          {/* Rebuild — quality assurance re-scan of zero-contact bids */}
-          <button onClick={countRebuildEligible}
-            style={{ padding:"8px 14px", borderRadius:"8px", background:"linear-gradient(135deg,#7c3aed,#6d28d9)", border:"none", color:"#ffffff", fontSize:"12px", fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", gap:"6px" }}
-            title="Rebuild your contact list on bids that returned zero contacts on the first attempt. This is a quality assurance scan process. No data is lost, only gained, when implemented.">
-            🔄 Rebuild
-          </button>
-
-          {/* Upload CSV — primary action */}
-          <button onClick={() => fileInputRef.current && fileInputRef.current.click()}
-            style={{ padding:"8px 16px", borderRadius:"8px", background:"linear-gradient(135deg,#C60C30,#9a0a26)", border:"none", color:"#ffffff", fontSize:"13px", fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", gap:"6px", boxShadow:"0 2px 8px rgba(198,12,48,0.4)" }}>
-            <Upload size={13} /> Upload CSV
-          </button>
+          <button className="bw-btn bw-solid" onClick={() => fileInputRef.current && fileInputRef.current.click()}>Upload CSV</button>
         </div>
-      </div>
+      </header>
 
-      {/* Filter bar */}
-      <div style={{ display:"flex", alignItems:"center", gap:"10px", marginBottom:"12px", flexShrink:0, flexWrap:"wrap" }}>
-        <div style={{ position:"relative" }}>
-          <Search size={13} color="#B0B7BC" style={{ position:"absolute", left:"10px", top:"50%", transform:"translateY(-50%)" }} />
-          <input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Search title, institution…"
-            style={{ background:"#003366", border:"1px solid #003875", color:"#ffffff", padding:"6px 12px 6px 30px", borderRadius:"8px", fontSize:"12px", outline:"none", width:"200px" }} />
-        </div>
-        <select value={stateFilter} onChange={e => setStateFilter(e.target.value)}
-          style={{ background:"#003366", border:"1px solid #003875", color:"#B0B7BC", fontSize:"12px", padding:"6px 10px", borderRadius:"8px", outline:"none" }}>
-          <option value="">All States</option>
-          {stateOptions.map(s => <option key={s} value={s}>{s}</option>)}
+      <div style={{ display:"flex", flexWrap:"wrap", gap:"8px" }}>
+        <input className="bw-ctl" type="search" aria-label="Search title, institution or state" placeholder="Search title or institution" value={filter} onChange={e => setFilter(e.target.value)} style={{ flex:"1 1 220px", cursor:"text" }} />
+        {picker("State", stateFilter, setStateFilter, "All states", stateOptions)}
+        {picker("Status", statusFilter, setStatusFilter, "All statuses", statusOptions)}
+        <select className="bw-ctl" aria-label="Sort by" value={sortCol} onChange={e => { setSortCol(e.target.value); setSortDir(e.target.value === "Scan Date" ? "desc" : "asc"); }}>
+          {[["Due Date","due date"],["Scan Date","newest scan"],["Title","title"],["Institution","institution"],["State","state"],["Bid Type","bid type"],["Assignee","assignee"],["Status","status"]].map(([k,l]) => <option key={k} value={k}>Sort by {l}</option>)}
         </select>
-        <select value={sectorFilter} onChange={e => setSectorFilter(e.target.value)}
-          style={{ background:"#003366", border:"1px solid #003875", color:"#B0B7BC", fontSize:"12px", padding:"6px 10px", borderRadius:"8px", outline:"none", maxWidth:"200px" }}>
-          <option value="">All Market Sectors</option>
-          {sectorOptions.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
-        <select value={scanDateFilter} onChange={e => setScanDateFilter(e.target.value)}
-          style={{ background:"#003366", border:"1px solid #003875", color:"#B0B7BC", fontSize:"12px", padding:"6px 10px", borderRadius:"8px", outline:"none" }}>
-          <option value="">All Dates</option>
-          {scanDateOptions.map(d => <option key={d} value={d}>{d}</option>)}
-        </select>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
-          style={{ background:"#003366", border:"1px solid #003875", color:"#B0B7BC", fontSize:"12px", padding:"6px 10px", borderRadius:"8px", outline:"none" }}>
-          <option value="">All Status</option>
-          <option value="pending">Pending</option>
-          <option value="working">Working</option>
-          <option value="completed">Completed</option>
-          <option value="dead">Dead</option>
-        </select>
-        <select value={directionFilter} onChange={e => setDirectionFilter(e.target.value)}
-          style={{ background:"#003366", border:"1px solid #003875", color:"#B0B7BC", fontSize:"12px", padding:"6px 10px", borderRadius:"8px", outline:"none" }}>
-          <option value="">All Directions</option>
-          <option value="buy">Buy</option>
-          <option value="sell">Sell</option>
-          <option value="unknown">Unknown</option>
-        </select>
-        <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}
-          style={{ background:"#003366", border:"1px solid #003875", color:"#B0B7BC", fontSize:"12px", padding:"6px 10px", borderRadius:"8px", outline:"none" }}>
-          <option value="">All Categories</option>
-          <option value="electronics">Electronics</option>
-          <option value="paper_shredding">Paper Shredding</option>
-          <option value="print_copier">Print / Copier</option>
-          <option value="construction">Construction</option>
-        </select>
-        <select value={portalTypeFilter} onChange={e => setPortalTypeFilter(e.target.value)}
-          style={{ background:"#003366", border:"1px solid #003875", color:"#B0B7BC", fontSize:"12px", padding:"6px 10px", borderRadius:"8px", outline:"none" }}>
-          <option value="">All Doc Types</option>
-          <option value="direct">Direct (Open)</option>
-          <option value="portal">Portal</option>
-          <option value="govt">Govt</option>
-          <option value="notice">Notice</option>
-          <option value="auction">Auction</option>
-        </select>
-        <button onClick={() => setShowRemoved(v => !v)}
-          style={{ padding:"6px 12px", borderRadius:"8px", background: showRemoved ? "#003875" : "#003366", border:"1px solid #003875", color: showRemoved ? "#ffffff" : "#B0B7BC", fontSize:"12px", cursor:"pointer" }}>
-          {showRemoved ? "Hide removed" : "Show removed"}
-        </button>
-        {rows.length > 0 && <span style={{ color:"#B0B7BC", fontSize:"12px", marginLeft:"auto" }}>{displayed.length} of {rows.length} rows</span>}
+        <button className="bw-ctl" aria-expanded={moreFilters} onClick={() => setMoreFilters(o => !o)}>More filters{hiddenFilterCount ? ` (${hiddenFilterCount})` : ""} {moreFilters ? "▲" : "▼"}</button>
       </div>
-
-      {rows.length === 0 && !isSample && (
-        <div style={{ flex:1, display:"flex", alignItems:"center", justifyContent:"center", color:"#4a6080", fontSize:"14px" }}>
-          Loading… or upload a RFPSchoolwatch CSV file to get started.
+      {moreFilters && (
+        <div style={{ display:"flex", flexWrap:"wrap", alignItems:"center", gap:"8px" }}>
+          {picker("Market sector", sectorFilter, setSectorFilter, "All market sectors", sectorOptions)}
+          {picker("Scan date", scanDateFilter, setScanDateFilter, "All scan dates", scanDateOptions)}
+          {picker("Direction", directionFilter, setDirectionFilter, "All directions", [["buy","Buying"],["sell","Selling"],["unknown","Unknown"]])}
+          {picker("Category", categoryFilter, setCategoryFilter, "All categories", [["electronics","Electronics"],["paper_shredding","Paper shredding"],["print_copier","Print and copier"],["construction","Construction"]])}
+          {picker("Document type", portalTypeFilter, setPortalTypeFilter, "All document types", [["direct","Direct (open)"],["portal","Portal"],["govt","Government"],["notice","Notice"],["auction","Auction"]])}
+          <label className="bw-ink" style={{ display:"flex", alignItems:"center", gap:"6px" }}><input type="checkbox" checked={showRemoved} onChange={e => setShowRemoved(e.target.checked)} /> Show removed</label>
         </div>
       )}
 
-      {isSample && (
-        <div style={{ marginBottom:"12px", padding:"10px 16px", borderRadius:"8px", background:"rgba(198,12,48,0.07)", border:"1px solid rgba(198,12,48,0.25)", color:"#C60C30", fontSize:"13px", fontWeight:500, display:"flex", alignItems:"center", gap:"8px", flexShrink:0 }}>
-          <span style={{ fontSize:"15px", lineHeight:1 }}>&#9432;</span>
-          This is sample data. Upload your first file to see your real leads here.
-        </div>
-      )}
+      {rows.length === 0 && !isSample && <div className="bw-muted" style={{ padding:"40px 0", textAlign:"center" }}>Loading. If nothing appears, upload an RFP School Watch CSV.</div>}
+      {isSample && <div className="bw-note">This is sample data. Upload your first file to see your real bids.</div>}
 
       {(rows.length > 0 || isSample) && (
-        <div style={{ flex:1, overflow:"auto", borderRadius:"10px", border:"1px solid #003366" }}>
-          <table style={{ borderCollapse:"collapse", tableLayout:"fixed" }}>
-            <colgroup>
-              {cols.map(c => <col key={c} style={{ width: colWidths[c] + "px" }} />)}
-            </colgroup>
-            <thead>
-              <tr>
-                {cols.map(col => (
-                  <th key={col} style={{ ...thBase, cursor: COL_KEY[col] ? "pointer" : "default" }}
-                    onClick={() => { if (!COL_KEY[col]) return; if (sortCol === col) setSortDir(d => d === "asc" ? "desc" : "asc"); else { setSortCol(col); setSortDir("asc"); } }}>
-                    <div style={{ display:"flex", alignItems:"center" }}>
-                      <span style={{ overflow:"hidden", textOverflow:"ellipsis", flex:1 }}>{col}{sortCol === col ? (sortDir === "asc" ? " ▲" : " ▼") : ""}</span>
-                      {resizeHandle(col)}
-                    </div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
+        <div style={{ flex:"1 0 320px", overflow:"auto" }}>
+          <table className="bw-table" style={{ minWidth:"920px" }}>
+            <thead><tr>
+              <th data-sort style={{ width:"12%" }} onClick={() => sortBy("Due Date")}>Time left{sortMark("Due Date")}</th>
+              <th data-sort style={{ width:"32%" }} onClick={() => sortBy("Title")}>Bid{sortMark("Title")}</th>
+              <th style={{ width:"17%" }}>Documents</th>
+              <th data-sort style={{ width:"13%" }} onClick={() => sortBy("Assignee")}>Assignee{sortMark("Assignee")}</th>
+              <th data-sort style={{ width:"13%" }} onClick={() => sortBy("Status")}>Status{sortMark("Status")}</th>
+              <th style={{ width:"6%" }}>HubSpot</th>
+              <th style={{ width:"7%" }}>Actions</th>
+            </tr></thead>
             <tbody>
-              {(isSample ? RFP_SAMPLE_ROWS : displayed).map((row, idx) => {
+              {shownRows.map(row => {
                 const bidUrl = row["Bid URL"] || row["bid_url"] || "";
                 const docUrl = row["Doc URL"] || row["doc_url"] || row["Document URL"] || "";
                 const bidDocUrl = row["Bid Documents"] || row["bid_documents"] || row["Bid Doc"] || "";
                 const scanDate = row["Scan Date"] || row["scan_date"] || fileDate || "";
                 const srcSt = sourceStatus[row._id];
-                const isRemoved = row._removed;
+                const added = row._added_to_sources || srcSt === "added";
+                const canDraft = !row._sample && bidDocUrl.toLowerCase().includes("box.com") && row._doc_available === true;
+                const draftLabel = row._email_source ? "View draft" : row._likely_scanned ? "Scanned PDF, check" : "Draft email";
+                const direction = (row._bid_direction || "").toLowerCase();
+                const open = rowMenu === row._id;
                 return (
-                  <tr key={row._id} style={{ background:"#001a33", opacity: isRemoved ? 0.45 : row._sample ? 0.55 : 1 }}>
-                    <td style={colStyle} title={row["Title"] || ""}>{row._sample ? <><span style={{ display:"inline-block", fontSize:"9px", fontWeight:700, color:"#C60C30", border:"1px solid rgba(198,12,48,0.35)", borderRadius:"3px", padding:"1px 5px", marginRight:"6px", verticalAlign:"middle", background:"rgba(198,12,48,0.08)", letterSpacing:"0.05em" }}>SAMPLE</span>{row["Title"] || ""}</> : (row["Title"] || "")}</td>
-                    <td style={colStyle} title={scanDate}>{scanDate}</td>
-                    <td style={colStyle} title={row["Bid Type"] || ""}>
-                      <span style={{ display:"inline-flex", alignItems:"center" }}>
-                        {row["Bid Type"] || ""}
-                        {!row._sample && bidDirectionBadge(row._bid_direction)}
-                      </span>
-                    </td>
-                    <td style={colStyle} title={row["Due Date"] || ""}>{row["Due Date"] || ""}</td>
-                    <td style={colStyle} title={row["Institution"] || ""}>
-                      <span>{row["Institution"] || ""}</span>
-                    </td>
-                    <td style={colStyle} title={row["State"] || ""}>{row["State"] || ""}</td>
-                    <td style={colStyle} title={bidUrl}>{bidUrlCell(bidUrl)}</td>
-                    <td style={colStyle} title={docUrl}>{docUrlCell(docUrl, docUrl ? () => extractContact(row) : null)}</td>
-                    <td style={colStyle} title={bidDocUrl}>{docUrlCell(bidDocUrl, null, row._doc_available, !row._sample && bidDocUrl ? () => openEmailModal(row) : null, row._email_source, row._likely_scanned)}</td>
-                    <td style={{ ...colStyle, whiteSpace:"normal" }}>
-                      <select value={row._assignee} onChange={e => updateRow(row._id, "_assignee", e.target.value)}
-                        style={{ background:"#003366", border:"1px solid #003875", color:"#B0B7BC", fontSize:"11px", padding:"3px 4px", borderRadius:"4px", width:"100%" }}>
-                        <option value="">—</option>
-                        <option value="Bruce">Bruce</option>
-                        <option value="Mike">Mike</option>
-                      </select>
-                    </td>
-                    <td style={{ ...colStyle, whiteSpace:"normal" }}>
-                      <select value={row._status} onChange={e => updateRow(row._id, "_status", e.target.value)}
-                        style={{ background:"#003366", border:"1px solid #003875", color:"#B0B7BC", fontSize:"11px", padding:"3px 4px", borderRadius:"4px", width:"100%" }}>
-                        <option value="pending">Pending</option>
-                        <option value="working">Working</option>
-                        <option value="completed">Completed</option>
-                        <option value="dead">Dead</option>
-                      </select>
-                    </td>
-                    <td style={{ ...colStyle, textAlign:"center", whiteSpace:"normal" }}>
-                      <input type="checkbox" checked={row._hubspot} onChange={e => updateRow(row._id, "_hubspot", e.target.checked)}
-                        style={{ cursor:"pointer", accentColor:"#C60C30" }} />
-                    </td>
-                    <td style={{ ...colStyle, whiteSpace:"normal" }}>
-                      <div style={{ display:"flex", flexDirection:"column", gap:"4px" }}>
-                        {(row._added_to_sources || srcSt === "added") ? (
-                          <span style={{ color:"#10b981", fontSize:"11px" }}>✓ Source</span>
-                        ) : (
-                          <button onClick={() => addToSources(row)} disabled={srcSt === "adding" || !bidUrl}
-                            style={{ padding:"3px 10px", borderRadius:"5px", background: (!bidUrl || srcSt==="adding") ? "#003366" : "#C60C30", border:"none", color: (!bidUrl || srcSt==="adding") ? "#4a6080" : "#fff", fontSize:"11px", fontWeight:600, cursor: (!bidUrl || srcSt==="adding") ? "not-allowed" : "pointer" }}>
-                            {srcSt === "adding" ? "…" : "+ Sources"}
-                          </button>
-                        )}
-                        {!isRemoved ? (
-                          <button onClick={() => removeRow(row._id)}
-                            style={{ padding:"3px 10px", borderRadius:"5px", background:"#003366", border:"1px solid #003875", color:"#B0B7BC", fontSize:"11px", cursor:"pointer" }}>
-                            Remove
-                          </button>
-                        ) : (
-                          <button onClick={() => { setRows(prev => prev.map(r => r._id === row._id ? { ...r, _removed: false } : r)); saveMeta(row, "removed", false); }}
-                            style={{ padding:"3px 10px", borderRadius:"5px", background:"#003366", border:"1px solid #003875", color:"#B0B7BC", fontSize:"11px", cursor:"pointer" }}>
-                            Restore
-                          </button>
-                        )}
+                  <tr key={row._id} style={{ opacity: row._removed ? 0.5 : 1 }}>
+                    <td><TimeLeft due={row["Due Date"]} /></td>
+                    <td>
+                      <div className="bw-title">{row["Title"] || ""}</div>
+                      <div className="bw-muted" style={{ marginTop:"4px" }}>{[row["Institution"], row["State"]].filter(Boolean).join(", ")}</div>
+                      <div className="bw-muted" style={{ fontSize:"13px", marginTop:"2px" }}>
+                        {direction === "sell" && <span className="bw-tag bw-warn" title="Institution is selling its own surplus, do not pitch surplus pickup">Selling, don't pitch pickup</span>}
+                        {direction === "buy" && <span className="bw-tag">Buying</span>}
+                        {[row["Bid Type"], scanDate ? `scanned ${scanDate}` : ""].filter(Boolean).join(", ")}
                       </div>
+                    </td>
+                    <td>
+                      <div style={{ display:"flex", flexDirection:"column", alignItems:"flex-start", gap:"6px" }}>
+                        {docLink(bidUrl, "Bid page")}
+                        {docLink(docUrl, "Document")}
+                        {docLink(bidDocUrl, "Bid documents")}
+                        {row._doc_available === false && <span className="bw-muted">Document unavailable</span>}
+                        {canDraft && <button className="bw-btn" onClick={() => openEmailModal(row)}>{draftLabel}</button>}
+                        {!bidUrl && !docUrl && !bidDocUrl && <span className="bw-muted">None yet</span>}
+                      </div>
+                    </td>
+                    <td>
+                      <select className="bw-ctl" aria-label="Assignee" value={row._assignee} onChange={e => updateRow(row._id, "_assignee", e.target.value)} style={{ width:"100%", padding:"0 6px" }}>
+                        <option value="">Unassigned</option><option value="Bruce">Bruce</option><option value="Mike">Mike</option>
+                      </select>
+                    </td>
+                    <td>
+                      <select className="bw-ctl" aria-label="Status" value={row._status} onChange={e => updateRow(row._id, "_status", e.target.value)} style={{ width:"100%", padding:"0 6px" }}>
+                        {statusOptions.map(([k,l]) => <option key={k} value={k}>{l}</option>)}
+                      </select>
+                    </td>
+                    <td data-label="In HubSpot" style={{ textAlign:"center" }}>
+                      <input type="checkbox" aria-label="In HubSpot" checked={row._hubspot} onChange={e => updateRow(row._id, "_hubspot", e.target.checked)} style={{ width:"20px", height:"20px", marginTop:"10px", cursor:"pointer", accentColor:"#002244" }} />
+                    </td>
+                    <td>
+                      <button className="bw-link" style={{ minHeight:"40px" }} aria-expanded={open} onClick={() => setRowMenu(open ? null : row._id)}>{open ? "Close" : "More"}</button>
+                      {open && (
+                        <div style={{ marginTop:"4px", border:"1px solid #D8DFE8", borderRadius:"8px", minWidth:"140px" }}>
+                          {docUrl.toLowerCase().includes(".pdf") && <button className="bw-item" onClick={() => { setRowMenu(null); extractContact(row); }}>Extract contact</button>}
+                          <button className="bw-item" disabled={added || srcSt === "adding" || !bidUrl} onClick={() => addToSources(row)}>{added ? "In sources" : srcSt === "adding" ? "Adding" : "Add to sources"}</button>
+                          {!row._removed
+                            ? <button className="bw-item" onClick={() => { setRowMenu(null); removeRow(row._id); }}>Remove</button>
+                            : <button className="bw-item" onClick={() => { setRowMenu(null); setRows(prev => prev.map(r => r._id === row._id ? { ...r, _removed: false } : r)); saveMeta(row, "removed", false); }}>Restore</button>}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );
@@ -8388,13 +8263,8 @@ function LoginScreen() {
 
   const logo = (
     <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:"12px", marginBottom:"28px" }}>
-      <div style={{ width:"44px", height:"44px", background:"linear-gradient(135deg,#C60C30,#9a0a26)", borderRadius:"12px", display:"flex", alignItems:"center", justifyContent:"center" }}>
-        <Zap size={24} color="#fff" />
-      </div>
-      <div style={{ textAlign:"left" }}>
-        <div style={{ fontFamily:"'Courier New',monospace", fontWeight:700, fontSize:"18px", color:"#ffffff", letterSpacing:"0.05em" }}>ITAD</div>
-        <div style={{ fontFamily:"'Courier New',monospace", fontSize:"11px", color:"#C60C30", letterSpacing:"0.2em" }}>BID WATCH™</div>
-      </div>
+      <img src="/brand/mark-white.svg" alt="" width="48" height="48" />
+      <div style={{ fontWeight:700, fontSize:"24px", color:"#ffffff", letterSpacing:"-0.02em", whiteSpace:"nowrap" }}>ITAD Bid Watch™</div>
     </div>
   );
 
